@@ -1,0 +1,89 @@
+x-web: &base-web
+  build:
+    context: ../../backend
+    dockerfile: Dockerfile
+    args:
+      REQUIREMENTS: web-dev.txt
+  env_file:
+    - .env
+  restart: always
+
+services:
+  db:
+    image: postgres:15
+    container_name: voting-db
+    restart: always
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT}:${POSTGRES_PORT}'
+    command: -p ${POSTGRES_PORT}
+    env_file:
+      - .env
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -p ${POSTGRES_PORT}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4
+    container_name: voting-redis
+    restart: always
+    command: redis-server --requirepass ${REDIS_PASSWORD} --port ${REDIS_PORT}
+    volumes:
+      - redis_data:/data
+    expose:
+      - ${REDIS_PORT}
+
+  backend:
+    <<: *base-web
+    container_name: voting-backend
+    command: 'sh ./entrypoint.sh'
+    ports:
+      - '127.0.0.1:${BACKEND_PORT}:${BACKEND_PORT}'
+    volumes:
+      - ./scripts/entrypoint.sh:/backend/entrypoint.sh
+      - ../../backend:/backend
+      - staticfiles:/backend/staticfiles/
+      - media:/backend/media/
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  celery-worker:
+    <<: *base-web
+    container_name: voting-celery-worker
+    command: "watchmedo auto-restart --directory=/backend --pattern='*.py' --recursive --ignore-patterns='*/migrations/*' -- celery -A voting worker -l INFO"
+    volumes:
+      - ../../backend:/backend
+      - media:/backend/media/
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  nginx:
+    image: nginx:1.29
+    container_name: voting-nginx
+    restart: always
+    env_file:
+      - .env
+    ports:
+      # локально слушаем только loopback; на VPS задать NGINX_BIND=0.0.0.0 в .env
+      - '${NGINX_BIND:-127.0.0.1}:${NGINX_PORT_APP}:${NGINX_PORT_APP}'
+    volumes:
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template
+      - staticfiles:/backend/staticfiles/
+      - media:/backend/media/
+    depends_on:
+      - backend
+
+volumes:
+  staticfiles:
+  media:
+  db:
+  redis_data:

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv
+venv/
+
+# Django
+backend/staticfiles/
+backend/media/
+db.sqlite3
+# артефакт bind-mount'а из docker compose
+backend/entrypoint.sh
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# реальные секреты; шаблон — infra/dev/.env.example
+infra/dev/.env
+# локальные override'ы compose (например, обход VPN-конфликта docker-сетей)
+infra/dev/docker-compose.override.yml
