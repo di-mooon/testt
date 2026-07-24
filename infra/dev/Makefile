@@ -18,9 +18,6 @@ logs:
 ps:
 	docker compose ps
 
-test:
-	docker compose exec backend pytest
-
 makemigrations:
 	docker compose exec backend python manage.py makemigrations
 

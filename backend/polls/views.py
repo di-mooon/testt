@@ -68,7 +68,7 @@ class PollViewSet(GetSerializerClassMixin, viewsets.ReadOnlyModelViewSet):
 
     @extend_schema(
         description='Отдать голос за персонажа.',
-        responses={201: None},
+        responses={status.HTTP_201_CREATED: None},
     )
     @action(detail=True, methods=['POST'], throttle_classes=[ScopedRateThrottle])
     def vote(self, request, pk=None):

@@ -11,33 +11,33 @@ from polls.models import Poll, Vote
 logger = logging.getLogger(__name__)
 
 
+@transaction.atomic
 def cast_vote(poll_id, character_id, voter_ip, voter_fingerprint, voter_token):
-    with transaction.atomic():
-        poll = get_object_or_404(Poll.objects.select_for_update(), pk=poll_id)
-        now = timezone.now()
-        if not poll.start_date < now <= poll.end_date:
-            raise PollNotActiveError()
-        if poll.early_finish_votes and early_finish_reached(poll):
-            raise PollNotActiveError()
-        if not poll.characters.filter(pk=character_id).exists():
-            raise CharacterNotInPollError()
+    poll = get_object_or_404(Poll.objects.select_for_update(), pk=poll_id)
+    now = timezone.now()
+    if not poll.start_date < now <= poll.end_date:
+        raise PollNotActiveError()
+    if poll.early_finish_votes and early_finish_reached(poll):
+        raise PollNotActiveError()
+    if not poll.characters.filter(pk=character_id).exists():
+        raise CharacterNotInPollError()
 
-        duplicate = Q(voter_fingerprint=voter_fingerprint)
-        if voter_token:
-            duplicate |= Q(voter_token=voter_token)
-        if Vote.objects.filter(poll=poll).filter(duplicate).exists():
-            raise AlreadyVotedError()
+    duplicate = Q(voter_fingerprint=voter_fingerprint)
+    if voter_token:
+        duplicate |= Q(voter_token=voter_token)
+    if Vote.objects.filter(poll=poll).filter(duplicate).exists():
+        raise AlreadyVotedError()
 
-        try:
-            return Vote.objects.create(
-                poll=poll,
-                character_id=character_id,
-                voter_ip=voter_ip,
-                voter_fingerprint=voter_fingerprint,
-                voter_token=voter_token or '',
-            )
-        except IntegrityError:
-            raise AlreadyVotedError()
+    try:
+        return Vote.objects.create(
+            poll=poll,
+            character_id=character_id,
+            voter_ip=voter_ip,
+            voter_fingerprint=voter_fingerprint,
+            voter_token=voter_token or '',
+        )
+    except IntegrityError:
+        raise AlreadyVotedError()
 
 
 def early_finish_reached(poll):
